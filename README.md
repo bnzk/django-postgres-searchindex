@@ -90,6 +90,12 @@ Place this code in `index_sources.py` of your app, and it will be autodiscovered
 
 Run  `./manage.py postgres_searchindex_update` to update/build the index.
 
+To update only specific models or apps, pass their labels, for example
+`./manage.py postgres_searchindex_update news.News blog`. This updates the News
+model and every indexed model in the blog app across all configured indexes.
+Other models keep their existing entries. Labels are case-insensitive and
+each must match a registered source.
+
 ```shell
 » ./manage.py postgres_searchindex_update
 ====================================
