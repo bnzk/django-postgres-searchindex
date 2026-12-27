@@ -1,6 +1,7 @@
 import sys
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.management.base import CommandError
 
 from postgres_searchindex import conf
 from postgres_searchindex.models import IndexEntry
@@ -11,13 +12,36 @@ def delete_index():
     IndexEntry.objects.all().delete()
 
 
-def update_index(stdout):
+def get_selected_sources(labels):
+    sources = source_pool.get_sources().values()
+    if not labels:
+        return sources
+
+    requested = {label.lower() for label in labels}
+    unmatched = requested.copy()
+    selected = []
+    for source in sources:
+        meta = source.model._meta
+        matches = requested.intersection((meta.app_label.lower(), meta.label.lower()))
+        if matches:
+            selected.append(source)
+            unmatched.difference_update(matches)
+
+    if unmatched:
+        raise CommandError(
+            f"No registered index source for: {', '.join(sorted(unmatched))}"
+        )
+    return selected
+
+
+def update_index(stdout, labels=()):
+    sources = get_selected_sources(labels)
     for index_key, index in conf.POSTGRES_SEARCHINDEX.items():
         stdout.write("====================================")
         stdout.write(
             f"Updating index \"{index_key}\" with kwargs {index.get('kwargs', {})}"
         )
-        for source_cls in source_pool.get_sources().values():
+        for source_cls in sources:
             source = source_cls(**index.get("kwargs", {}))
             sys.stdout.write(
                 f"{source.model.__name__}. "
